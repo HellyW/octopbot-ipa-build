@@ -7,9 +7,14 @@ permissions:
   contents: write
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     steps:
+      - name: Select latest Xcode
+        run: |
+          ls /Applications | grep Xcode
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
       - name: Clone OctopBot upstream
         run: git clone --depth 1 -b develop https://github.com/jubaoliang/OctopBot.git app
       - uses: actions/setup-node@v4
