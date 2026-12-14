@@ -36,7 +36,8 @@ jobs:
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package IPA
         run: |
-          APP=$(find app/ios/build -name "*.app" -path "*Release-iphoneos*" | head -1)
+          find app/ios/build -maxdepth 6 -name "*.app" -print
+          APP=$(find app/ios/build -name "*.app" | head -1)
           echo "app=$APP"
           mkdir -p Payload
           cp -R "$APP" Payload/
