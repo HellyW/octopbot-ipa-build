@@ -1,0 +1,54 @@
+name: Build unsigned OctopBot IPA
+on:
+  push:
+    paths: [".github/workflows/build-unsigned-ipa.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Clone OctopBot upstream
+        run: git clone --depth 1 -b develop https://github.com/jubaoliang/OctopBot.git app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pnpm and deps
+        working-directory: app
+        run: |
+          corepack enable
+          corepack prepare pnpm@10 --activate
+          pnpm install --frozen-lockfile || pnpm install
+      - name: Expo prebuild iOS
+        working-directory: app
+        run: npx expo prebuild --platform ios --clean
+      - name: Pod install
+        working-directory: app/ios
+        run: pod install
+      - name: Build unsigned
+        working-directory: app/ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME=$(xcodebuild -list -workspace "$WS" -json | python3 -c "import sys,json;print(json.load(sys.stdin)['workspace']['schemes'][0])")
+          echo "workspace=$WS scheme=$SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          APP=$(find app/ios/build -name "*.app" -path "*Release-iphoneos*" | head -1)
+          echo "app=$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry OctopBot-unsigned.ipa Payload
+          ls -lh OctopBot-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OctopBot-unsigned-ipa
+          path: OctopBot-unsigned.ipa
+      - name: Publish release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: octopbot-unsigned-${{ github.run_number }}
+          name: OctopBot unsigned IPA build ${{ github.run_number }}
+          files: OctopBot-unsigned.ipa
